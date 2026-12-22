@@ -40,11 +40,15 @@ AMBER = HexColor("#D97706")
 RED = HexColor("#DC2626")
 
 
-def _money(value: float) -> str:
+def _money(value: float | None) -> str:
+    if value is None:
+        return "N/A"
     return f"${value:,.2f}"
 
 
-def _compact_money(value: float) -> str:
+def _compact_money(value: float | None) -> str:
+    if value is None:
+        return "N/A"
     if abs(value) >= 1_000_000:
         return f"${value / 1_000_000:,.2f}M"
     if abs(value) >= 1_000:
@@ -189,7 +193,7 @@ def _info_table(rows, styles) -> Table:
 
 def _kpi_table(overview, styles) -> Table:
     labels = ["Revenue", "Gross profit", "Gross margin", "Average order value", "Orders", "Customers"]
-    values = [_compact_money(overview["revenue"]), _compact_money(overview["profit"]), f"{overview['gross_margin_percent']:.2f}%", _compact_money(overview["average_order_value"]), f"{overview['order_count']:,}", f"{overview['customer_count']:,}"]
+    values = [_compact_money(overview["revenue"]), _compact_money(overview["profit"]), _percent(overview["gross_margin_percent"]), _compact_money(overview["average_order_value"]), f"{overview['order_count']:,}", f"{overview['customer_count']:,}"]
     data = [[Paragraph(label.upper(), styles["Fine"]) for label in labels], [Paragraph(value, ParagraphStyle(name=f"kpi{index}", parent=styles["BodyCopy"], fontName="Helvetica-Bold", fontSize=15, leading=18, textColor=[VIOLET, GREEN, BLUE, AMBER, NAVY, NAVY][index])) for index, value in enumerate(values)]]
     table = Table(data, colWidths=[39 * mm] * 6, rowHeights=[10 * mm, 16 * mm])
     table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PANEL), ("BOX", (0, 0), (-1, -1), .6, LIGHT), ("INNERGRID", (0, 0), (-1, -1), .4, LIGHT), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 7)]))
@@ -204,7 +208,7 @@ def _growth_table(overview, styles) -> Table:
 
 def _product_table(products, styles) -> Table:
     data = [["#", "Product", "SKU", "Units", "Orders", "Revenue", "Profit", "Gross margin"]]
-    data += [[index, item["product"], item["sku"], f"{item['units_sold']:,}", f"{item['orders']:,}", _money(item["revenue"]), _money(item["profit"]), f"{item['gross_margin_percent']:.2f}%"] for index, item in enumerate(products, 1)]
+    data += [[index, item["product"], item["sku"], f"{item['units_sold']:,}", f"{item['orders']:,}", _money(item["revenue"]), _money(item["profit"]), _percent(item["gross_margin_percent"])] for index, item in enumerate(products, 1)]
     return _styled_table(data, [10 * mm, 50 * mm, 28 * mm, 22 * mm, 22 * mm, 34 * mm, 34 * mm, 30 * mm], alignments=["CENTER", "LEFT", "LEFT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT"])
 
 
@@ -223,7 +227,8 @@ def _customer_table(customers, styles) -> Table:
 def _executive_commentary(overview, products, regions) -> str:
     top_product = products[0]["product"] if products else "No product"
     top_region = regions[0]["region"] if regions else "No region"
-    return f"The selected period produced <b>{_money(overview['revenue'])}</b> in recognized revenue and <b>{_money(overview['profit'])}</b> in gross profit, representing a <b>{overview['gross_margin_percent']:.2f}%</b> gross margin. <b>{top_product}</b> leads product revenue, while <b>{top_region}</b> is the highest-contributing region. Leadership should interpret the latest month and week with care when the reporting period ends before a calendar period is complete."
+    profitability = (f"Gross profit was <b>{_money(overview['profit'])}</b>, with a <b>{_percent(overview['gross_margin_percent'])}</b> gross margin." if overview["profit"] is not None else "Gross profit and margin are unavailable because actual product costs were not provided.")
+    return f"The selected period produced <b>{_money(overview['revenue'])}</b> in recognized revenue. {profitability} <b>{top_product}</b> leads product revenue, while <b>{top_region}</b> is the highest-contributing region. Leadership should interpret the latest month and week with care when the reporting period ends before a calendar period is complete."
 
 
 def _recommendations(report, styles) -> Table:
@@ -231,7 +236,7 @@ def _recommendations(report, styles) -> Table:
     top_product = products[0] if products else None
     top_region = regions[0] if regions else None
     actions = [
-        ["1", "Protect margin", f"Review discounting and delivery costs to sustain the current {overview['gross_margin_percent']:.2f}% gross margin."],
+        (["1", "Protect margin", f"Review discounting and delivery costs against the current {_percent(overview['gross_margin_percent'])} gross margin."] if overview["gross_margin_percent"] is not None else ["1", "Complete cost data", "Provide actual product costs to calculate gross profit and margin."]),
         ["2", "Scale product demand", f"Align inventory and account campaigns around {top_product['product'] if top_product else 'the leading product'} while monitoring concentration risk."],
         ["3", "Deepen regional coverage", f"Use {top_region['region'] if top_region else 'the leading region'} as the benchmark for pipeline quality, retention, and cross-sell execution."],
         ["4", "Review growth cadence", f"Investigate the drivers behind MoM {_percent(overview['mom_growth']['growth_percent'])} and WoW {_percent(overview['wow_growth']['growth_percent'])} before committing forecasts."],

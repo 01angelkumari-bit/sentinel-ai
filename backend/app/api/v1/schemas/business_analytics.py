@@ -15,8 +15,8 @@ class AnalyticsOverview(BaseModel):
     start_date: date | None
     end_date: date | None
     revenue: float
-    profit: float
-    gross_margin_percent: float
+    profit: float | None
+    gross_margin_percent: float | None
     average_order_value: float
     order_count: int
     customer_count: int
@@ -31,8 +31,8 @@ class ProductPerformance(BaseModel):
     units_sold: int
     orders: int
     revenue: float
-    profit: float
-    gross_margin_percent: float
+    profit: float | None
+    gross_margin_percent: float | None
 
 
 class RegionalPerformance(BaseModel):
@@ -40,7 +40,7 @@ class RegionalPerformance(BaseModel):
     customers: int
     orders: int
     revenue: float
-    profit: float
+    profit: float | None
     average_order_value: float
     revenue_share_percent: float
 

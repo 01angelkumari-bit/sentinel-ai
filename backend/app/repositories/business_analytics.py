@@ -2,7 +2,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.domain.business.models import Customer, Product, SalesOrder, SalesOrderItem
@@ -21,6 +21,11 @@ class BusinessAnalyticsRepository:
     def _profit() -> Any:
         return SalesOrderItem.quantity * (SalesOrderItem.unit_price - Product.unit_cost) - SalesOrderItem.discount_amount
 
+    @classmethod
+    def _aggregate_profit(cls) -> Any:
+        missing_costs = func.count(case((Product.cost_is_estimated.is_(True), 1)))
+        return case((missing_costs > 0, None), else_=func.coalesce(func.sum(cls._profit()), 0))
+
     @staticmethod
     def _date_filters(start_date: date | None, end_date: date | None) -> list[Any]:
         filters: list[Any] = [SalesOrder.status != "cancelled"]
@@ -34,7 +39,7 @@ class BusinessAnalyticsRepository:
         row = self.db.execute(
             select(
                 func.coalesce(func.sum(self._revenue()), 0).label("revenue"),
-                func.coalesce(func.sum(self._profit()), 0).label("profit"),
+                self._aggregate_profit().label("profit"),
                 func.count(func.distinct(SalesOrder.id)).label("order_count"),
                 func.count(func.distinct(SalesOrder.customer_id)).label("customer_count"),
             )
@@ -61,7 +66,7 @@ class BusinessAnalyticsRepository:
                 Product.id.label("product_id"), Product.name.label("product"), Product.sku,
                 func.sum(SalesOrderItem.quantity).label("units_sold"),
                 func.count(func.distinct(SalesOrder.id)).label("orders"),
-                func.sum(self._revenue()).label("revenue"), func.sum(self._profit()).label("profit"),
+                func.sum(self._revenue()).label("revenue"), self._aggregate_profit().label("profit"),
             )
             .select_from(Product).join(SalesOrderItem).join(SalesOrder)
             .where(SalesOrder.organization_id == self.organization_id, *self._date_filters(start_date, end_date))
@@ -75,7 +80,7 @@ class BusinessAnalyticsRepository:
             select(
                 Customer.region, func.count(func.distinct(Customer.id)).label("customers"),
                 func.count(func.distinct(SalesOrder.id)).label("orders"),
-                func.sum(self._revenue()).label("revenue"), func.sum(self._profit()).label("profit"),
+                func.sum(self._revenue()).label("revenue"), self._aggregate_profit().label("profit"),
             )
             .select_from(Customer).join(SalesOrder).join(SalesOrderItem).join(Product)
             .where(SalesOrder.organization_id == self.organization_id, *self._date_filters(start_date, end_date))

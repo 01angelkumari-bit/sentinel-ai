@@ -18,15 +18,38 @@ async function responseBody(response: Response): Promise<{ detail?: string } & P
 
 function OnboardingContent() {
   const router = useRouter(); const searchParams = useSearchParams(); const managing = searchParams.get("manage") === "1"; const selecting = searchParams.get("select") === "1";
-  const [status, setStatus] = useState<DatasetStatus | null>(null); const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState<string[][]>([]); const [rows, setRows] = useState(0); const [error, setError] = useState(""); const [uploadProgress, setUploadProgress] = useState(0); const [busy, setBusy] = useState(false); const [mode, setMode] = useState<"initial" | "append" | "replace">("initial"); const [dragging, setDragging] = useState(false);
-  const loadStatus = useCallback(async () => { const response = await fetch("/api/datasets", { cache: "no-store" }); if (response.status === 401) { router.replace("/login?expired=1"); return null; } const data = await responseBody(response) as DatasetStatus & { detail?: string }; if (!response.ok) throw new Error(data.detail ?? "Dataset status unavailable"); setStatus(data); if (data.has_data) setMode(current => current === "initial" ? "replace" : current); return data; }, [router]);
+  const [status, setStatus] = useState<DatasetStatus | null>(null); const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState<string[][]>([]); const [rows, setRows] = useState(0); const [error, setError] = useState(""); const [uploadProgress, setUploadProgress] = useState(0); const [busy, setBusy] = useState(false); const [mode, setMode] = useState<"initial" | "append" | "replace">("initial"); const [dragging, setDragging] = useState(false); const [pendingImportId, setPendingImportId] = useState<string | null>(null);
+  const loadStatus = useCallback(async () => { const response = await fetch("/api/datasets", { cache: "no-store" }); if (response.status === 401) { router.replace("/login?expired=1"); return null; } const data = await responseBody(response) as DatasetStatus & { detail?: string }; if (!response.ok) throw new Error(data.detail ?? "Dataset status unavailable"); setStatus(data); if (data.active_import) setPendingImportId(data.active_import.id); if (data.has_data) setMode(current => current === "initial" ? "replace" : current); return data; }, [router]);
   useEffect(() => { void loadStatus().catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load dataset status")); }, [loadStatus]);
-  useEffect(() => { if (!status?.active_import) return; const timer = window.setInterval(() => { if (!document.hidden) void loadStatus(); }, 1500); return () => window.clearInterval(timer); }, [status?.active_import, loadStatus]);
-  useEffect(() => { const completed = status?.history[0]; if (busy && completed?.status === "completed" && !status?.active_import) { setBusy(false); router.replace("/dashboard"); router.refresh(); } if (completed?.status === "failed" && busy) { setBusy(false); setError(completed.error_message ?? "Import failed and all changes were rolled back."); } }, [status, busy, router]);
+  useEffect(() => {
+    if (!status?.active_import && !pendingImportId) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadStatus().catch(() => setError("Unable to refresh import progress. Retrying."));
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [status?.active_import, pendingImportId, loadStatus]);
+  useEffect(() => {
+    if (!pendingImportId) return;
+    const job = status?.history.find(item => item.id === pendingImportId);
+    if (job?.status === "completed") {
+      setPendingImportId(null); setBusy(false); router.replace("/dashboard"); router.refresh();
+    } else if (job?.status === "failed") {
+      setPendingImportId(null); setBusy(false);
+      setError(job.error_message ?? "Import failed and all changes were rolled back.");
+    }
+  }, [status, pendingImportId, router]);
 
-  async function selectFile(candidate: File) { setError(""); const extension=candidate.name.toLowerCase().split(".").pop(); if (!["csv","xlsx"].includes(extension??"")) { setFile(null); setError("Choose a CSV or Excel file using the required Sentinel AI headers."); return; } if (candidate.size > 10 * 1024 * 1024) { setError("The file exceeds the configured 10 MB upload limit."); return; } if(extension==="xlsx"){setFile(candidate);setRows(0);setPreview([]);return} const text = await candidate.text(); const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean); const headers = parseLine(lines[0] ?? ""); const missing=HEADERS.filter(header=>!headers.includes(header)); if (missing.length) { setError(`Missing required headers: ${missing.join(", ")}`); return; } if (lines.length < 2) { setError("The CSV contains no business records."); return; } const requiredIndexes=HEADERS.map(header=>headers.indexOf(header)); setFile(candidate); setRows(lines.length - 1); setPreview(lines.slice(1, 6).map(line=>{const values=parseLine(line);return requiredIndexes.map(index=>values[index]??"")})); }
+  async function selectFile(candidate: File) { setError(""); setFile(null); setPreview([]); setRows(0); const extension=candidate.name.toLowerCase().split(".").pop(); if (!["csv","xlsx"].includes(extension??"")) { setFile(null); setError("Choose a CSV or Excel file using the required Sentinel AI headers."); return; } if (candidate.size > 10 * 1024 * 1024) { setError("The file exceeds the configured 10 MB upload limit."); return; } if(extension==="xlsx"){setFile(candidate);setRows(0);setPreview([]);return} const text = await candidate.text(); const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean); const headers = parseLine(lines[0] ?? ""); const missing=HEADERS.filter(header=>!headers.includes(header)); if (missing.length) { setError(`Missing required headers: ${missing.join(", ")}`); return; } if (lines.length < 2) { setError("The CSV contains no business records."); return; } const requiredIndexes=HEADERS.map(header=>headers.indexOf(header)); setFile(candidate); setRows(lines.length - 1); setPreview(lines.slice(1, 6).map(line=>{const values=parseLine(line);return requiredIndexes.map(index=>values[index]??"")})); }
   function drop(event: DragEvent) { event.preventDefault(); setDragging(false); const candidate = event.dataTransfer.files[0]; if (candidate) void selectFile(candidate); }
-  function upload() { if (!file) return; setBusy(true); setError(""); setUploadProgress(0); const xhr = new XMLHttpRequest(); xhr.open("POST", "/api/datasets"); xhr.setRequestHeader("Content-Type", "text/csv"); xhr.setRequestHeader("X-Filename", file.name); xhr.setRequestHeader("X-Import-Mode", status?.has_data ? mode : "initial"); xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress(Math.round(event.loaded * 100 / event.total)); }; xhr.onerror = () => { setBusy(false); setError("The upload connection failed. Please retry."); }; xhr.onload = async () => { let result: { detail?: string } = {}; try { result = JSON.parse(xhr.responseText); } catch {} if (xhr.status < 200 || xhr.status >= 300) { setBusy(false); setError(result.detail ?? "The dataset was rejected."); return; } setUploadProgress(100); await loadStatus(); }; xhr.send(file); }
+  function upload() { if (!file) return; setBusy(true); setError(""); setUploadProgress(0); const xhr = new XMLHttpRequest(); xhr.open("POST", "/api/datasets"); xhr.setRequestHeader("Content-Type", "text/csv"); xhr.setRequestHeader("X-Filename", file.name); xhr.setRequestHeader("X-Import-Mode", status?.has_data ? mode : "initial"); xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress(Math.round(event.loaded * 100 / event.total)); }; xhr.onerror = () => { setBusy(false); setError("The upload connection failed. Please retry."); }; xhr.onload = async () => {
+    let result: { id?: string; detail?: string } = {};
+    try { result = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status < 200 || xhr.status >= 300 || !result.id) {
+      setBusy(false); setError(result.detail ?? "The dataset was rejected."); return;
+    }
+    setUploadProgress(100); setPendingImportId(result.id);
+    try { await loadStatus(); } catch { setError("Unable to refresh import progress. Retrying."); }
+  }; xhr.send(file); }
   async function deleteDataset() { if (!confirm("Delete every imported business record for this organization? This cannot be undone.")) return; setBusy(true); const response = await fetch("/api/datasets", { method: "DELETE" }); const result = await responseBody(response); if (!response.ok) { setError(result.detail ?? "Dataset deletion failed"); } else { setFile(null); setPreview([]); setRows(0); await loadStatus(); } setBusy(false); }
   const active = status?.active_import; const progress = active?.progress_percent ?? uploadProgress;
 

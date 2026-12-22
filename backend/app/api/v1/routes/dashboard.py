@@ -33,10 +33,10 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)) -
     line_profit = SalesOrderItem.quantity * (SalesOrderItem.unit_price - Product.unit_cost) - SalesOrderItem.discount_amount
     valid_order = (SalesOrder.status != "cancelled") & (SalesOrder.organization_id == user.organization_id)
 
-    revenue, profit = db.execute(select(func.coalesce(func.sum(line_revenue), 0), func.coalesce(func.sum(line_profit), 0)).select_from(SalesOrderItem).join(SalesOrder, SalesOrder.id == SalesOrderItem.sales_order_id).join(Product, Product.id == SalesOrderItem.product_id).where(valid_order)).one()
+    revenue, profit, estimated_costs = db.execute(select(func.coalesce(func.sum(line_revenue), 0), func.coalesce(func.sum(line_profit), 0), func.count(case((Product.cost_is_estimated.is_(True), 1)))).select_from(SalesOrderItem).join(SalesOrder, SalesOrder.id == SalesOrderItem.sales_order_id).join(Product, Product.id == SalesOrderItem.product_id).where(valid_order)).one()
     cash = db.scalar(select(func.coalesce(func.sum(case((FinanceTransaction.transaction_type == "debit", -FinanceTransaction.amount), else_=FinanceTransaction.amount)), 0)).where(FinanceTransaction.organization_id == user.organization_id)) or Decimal("0")
     open_tickets = db.scalar(select(func.count()).select_from(SupportTicket).where(SupportTicket.organization_id == user.organization_id, SupportTicket.status.in_(["open", "pending"]))) or 0
-    employees = db.scalar(select(func.count()).select_from(Employee).where(Employee.organization_id == user.organization_id, Employee.employment_status == "active")) or 0
+    employees = db.scalar(select(func.count()).select_from(Employee).where(Employee.organization_id == user.organization_id, Employee.employment_status == "active", Employee.job_title != "Data Import Service")) or 0
 
     year = func.extract("year", SalesOrder.order_date)
     month = func.extract("month", SalesOrder.order_date)
@@ -59,7 +59,7 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)) -
     risks = analyze_business_risks(active_frame)
 
     result = DashboardSummary(
-        revenue=float(revenue), profit=float(profit), cash_balance=float(cash), open_tickets=open_tickets, employees=employees,
+        revenue=float(revenue), profit=None if estimated_costs else float(profit), cash_balance=float(cash), open_tickets=open_tickets, employees=employees,
         revenue_overview=revenue_overview,
         revenue_by_region=[MetricPoint(label=label, value=float(value)) for label, value in region_rows],
         top_products=[MetricPoint(label=label, value=float(value)) for label, value in product_rows],
@@ -72,7 +72,7 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)) -
             "finance": db.scalar(select(func.count()).select_from(FinanceTransaction).where(FinanceTransaction.organization_id == user.organization_id)) or 0,
             "inventory": db.scalar(select(func.count()).select_from(InventoryStock).where(InventoryStock.organization_id == user.organization_id)) or 0,
             "support": db.scalar(select(func.count()).select_from(SupportTicket).where(SupportTicket.organization_id == user.organization_id)) or 0,
-            "employees": db.scalar(select(func.count()).select_from(Employee).where(Employee.organization_id == user.organization_id)) or 0,
+            "employees": db.scalar(select(func.count()).select_from(Employee).where(Employee.organization_id == user.organization_id, Employee.job_title != "Data Import Service")) or 0,
             "customers": db.scalar(select(func.count()).select_from(Customer).where(Customer.organization_id == user.organization_id)) or 0,
         },
     )

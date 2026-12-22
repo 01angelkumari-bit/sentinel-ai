@@ -43,12 +43,12 @@ class BusinessAnalyticsService:
     def overview(self, start_date: date | None, end_date: date | None) -> dict[str, Any]:
         totals = self.repository.totals(start_date, end_date)
         revenue = self._number(totals["revenue"])
-        profit = self._number(totals["profit"])
+        profit = self._number(totals["profit"]) if totals["profit"] is not None else None
         order_count = int(totals["order_count"] or 0)
         growth = self.growth(start_date, end_date)
         return {
             "start_date": start_date, "end_date": end_date, "revenue": revenue, "profit": profit,
-            "gross_margin_percent": round((profit / revenue) * 100, 2) if revenue else 0,
+            "gross_margin_percent": round((profit / revenue) * 100, 2) if profit is not None and revenue else None,
             "average_order_value": round(revenue / order_count, 2) if order_count else 0,
             "order_count": order_count, "customer_count": int(totals["customer_count"] or 0), **growth,
         }
@@ -60,8 +60,8 @@ class BusinessAnalyticsService:
             item["units_sold"] = int(item["units_sold"] or 0)
             item["orders"] = int(item["orders"] or 0)
             item["revenue"] = self._number(item["revenue"])
-            item["profit"] = self._number(item["profit"])
-            item["gross_margin_percent"] = round(item["profit"] / item["revenue"] * 100, 2) if item["revenue"] else 0
+            item["profit"] = self._number(item["profit"]) if item["profit"] is not None else None
+            item["gross_margin_percent"] = round(item["profit"] / item["revenue"] * 100, 2) if item["profit"] is not None and item["revenue"] else None
         return items
 
     def regions(self, start_date: date | None, end_date: date | None) -> list[dict[str, Any]]:
@@ -71,7 +71,7 @@ class BusinessAnalyticsService:
             item["customers"] = int(item["customers"] or 0)
             item["orders"] = int(item["orders"] or 0)
             item["revenue"] = self._number(item["revenue"])
-            item["profit"] = self._number(item["profit"])
+            item["profit"] = self._number(item["profit"]) if item["profit"] is not None else None
             item["average_order_value"] = round(item["revenue"] / item["orders"], 2) if item["orders"] else 0
             item["revenue_share_percent"] = round(float(Decimal(str(item["revenue"])) / total_revenue * 100), 2) if total_revenue else 0
         return items

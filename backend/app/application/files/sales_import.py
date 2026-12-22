@@ -4,7 +4,7 @@ import csv
 import io
 import logging
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -133,7 +133,7 @@ class SalesCsvImporter:
     def _import_row(self, row: dict[str, str | None], line: int, category: ProductCategory, employee: Employee) -> int:
         try:
             order_date = date.fromisoformat((row.get("Date") or "").strip())
-            revenue = Decimal((row.get("Revenue") or "0").replace(",", "").replace("₹", "").replace("$", "").strip())
+            revenue = Decimal((row.get("Revenue") or "0").replace(",", "").replace("₹", "").replace("$", "").strip()).quantize(Decimal("0.01"))
             orders = int((row.get("Orders") or "0").strip())
             cancelled = int((row.get("Cancelled") or "0").strip())
         except (ValueError, InvalidOperation) as exc:
@@ -153,20 +153,21 @@ class SalesCsvImporter:
             # customer_number is VARCHAR(24): CSV- + 10-char tenant prefix +
             # separator + 9-char random token exactly fits the database column.
             token = uuid4().hex[:9]
-            customer = Customer(organization_id=self.organization_id, customer_number=f"CSV-{self.prefix}-{token}", company_name=customer_name[:200], industry="Imported", email=f"customer-{self.prefix}-{token}@import.sentinel", country="Unknown", region=region[:80], status="active")
+            customer = Customer(id=uuid4(), organization_id=self.organization_id, customer_number=f"CSV-{self.prefix}-{token}", company_name=customer_name[:200], industry="Imported", email=f"customer-{self.prefix}-{token}@import.sentinel", country="Unknown", region=region[:80], status="active")
             self.db.add(customer)
             self.customers[customer_name] = customer
         product = self.products.get(product_name)
-        unit_price = (revenue / recognized_orders).quantize(Decimal("0.01"))
+        unit_price = (revenue / recognized_orders).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        line_discount = unit_price * recognized_orders - revenue
         if not product:
             token = uuid4().hex[:12]
-            product = Product(organization_id=self.organization_id, sku=f"CSV-{self.prefix}-{token}", category_id=category.id, name=product_name[:180], unit_cost=(unit_price * Decimal("0.60")).quantize(Decimal("0.01")), unit_price=unit_price, reorder_level=10, is_active=True)
+            product = Product(id=uuid4(), organization_id=self.organization_id, sku=f"CSV-{self.prefix}-{token}", category_id=category.id, name=product_name[:180], cost_is_estimated=True, unit_cost=(unit_price * Decimal("0.60")).quantize(Decimal("0.01")), unit_price=unit_price, reorder_level=10, is_active=True)
             self.db.add(product)
             self.products[product_name] = product
-        self.db.flush()
-        order = SalesOrder(organization_id=self.organization_id, order_number=f"CSV-{self.prefix}-{uuid4().hex[:16]}", customer_id=customer.id, sales_rep_id=employee.id, order_date=order_date, status="completed", currency="USD")
-        self.db.add(order); self.db.flush()
-        self.db.add(SalesOrderItem(organization_id=self.organization_id, sales_order_id=order.id, product_id=product.id, quantity=recognized_orders, unit_price=unit_price, discount_amount=Decimal("0")))
+        order_id = uuid4()
+        order = SalesOrder(id=order_id, organization_id=self.organization_id, order_number=f"CSV-{self.prefix}-{uuid4().hex[:16]}", customer_id=customer.id, sales_rep_id=employee.id, order_date=order_date, status="completed", currency="USD")
+        self.db.add(order)
+        self.db.add(SalesOrderItem(organization_id=self.organization_id, sales_order_id=order_id, product_id=product.id, quantity=recognized_orders, unit_price=unit_price, discount_amount=line_discount))
         return 1
 
 

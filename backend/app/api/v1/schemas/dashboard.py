@@ -22,7 +22,7 @@ class RecommendationItem(BaseModel):
 
 class DashboardSummary(BaseModel):
     revenue: float
-    profit: float
+    profit: float | None
     cash_balance: float
     open_tickets: int
     employees: int

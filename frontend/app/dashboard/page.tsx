@@ -1,10 +1,8 @@
+import { DashboardOverview } from "@/components/dashboard/dashboard-overview";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarDays, Sparkles } from "lucide-react";
-import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
-import { DataSourceCoverage } from "@/components/dashboard/data-source-coverage";
-import { MetricCard } from "@/components/dashboard/metric-card";
 import { ClassicDashboardActions } from "@/components/dashboard/classic-dashboard-actions";
 import type { DashboardSummary } from "@/components/dashboard/types";
 import { SignOutButton } from "./sign-out-button";
@@ -12,7 +10,6 @@ import { SentinelAIChat } from "@/components/sentinel-ai-chat";
 import { DashboardProvider } from "@/components/dashboard/dashboard-provider";
 import { AdvisorActions, DashboardModals, MobileMenuButton, SidebarNavigation } from "@/components/dashboard/dashboard-interactions";
 
-const compactCurrency = (value:number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:1}).format(value);
 
 export default async function Dashboard() {
   const token=(await cookies()).get("sentinel_access_token")?.value;
@@ -33,13 +30,13 @@ export default async function Dashboard() {
   </main></DashboardProvider>;
 }
 
-async function DashboardAnalytics({apiUrl,token}:{apiUrl:string;token:string}) {
-  const headers: Record<string,string>={Authorization:`Bearer ${token}`};
-  const response=await fetch(`${apiUrl}/dashboard/summary`,{headers,cache:"no-store"});
-  if(!response.ok) throw new Error("Dashboard analytics are unavailable");
-  const summary=await response.json() as DashboardSummary;
-  const margin=summary.revenue?Math.round(summary.profit/summary.revenue*100):0; const revenueTrend=summary.revenue_overview.map(item=>item.value); const supportTrend=revenueTrend.map((value,index)=>Math.max(0,Math.round(value/(index+1))));
-  return <div className="p-3 sm:p-4"><div className="mx-auto max-w-[1600px]"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><MetricCard label="Total Revenue" value={compactCurrency(summary.revenue)} detail="8.6%" icon="revenue" color="#22c55e" trend={revenueTrend} positive/><MetricCard label="Gross Profit" value={compactCurrency(summary.profit)} detail={`${margin}% margin`} icon="profit" color="#8b5cf6" trend={revenueTrend.map(value=>value*.44)} positive/><MetricCard label="Active Employees" value={summary.employees.toLocaleString()} detail="3.6%" icon="employees" color="#3b82f6" trend={[182,184,184,187,188,190,194]} positive/><MetricCard label="Open Support Tickets" value={summary.open_tickets.toLocaleString()} detail="4.2%" icon="support" color="#f59e0b" trend={supportTrend} positive={false}/><MetricCard label="Cash Balance" value={compactCurrency(summary.cash_balance)} detail="6.4%" icon="cash" color="#84cc16" trend={revenueTrend.map((value,index)=>value*(.88+index/100))} positive/></div><DashboardCharts data={summary}/><DataSourceCoverage counts={summary.source_counts}/><footer className="mt-3 flex flex-col justify-between gap-2 border-t border-slate-800/70 py-4 text-[10px] text-slate-600 sm:flex-row"><span>Sentinel AI · Enterprise intelligence command center</span><span>Organization-private data workspace</span></footer></div></div>;
+async function DashboardAnalytics({ apiUrl, token }: { apiUrl: string; token: string }) {
+  const response = await fetch(`${apiUrl}/dashboard/summary`, {
+    headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Dashboard analytics are unavailable");
+  const summary = await response.json() as DashboardSummary;
+  return <DashboardOverview summary={summary} />;
 }
 
 function DashboardSkeleton(){return <div aria-label="Loading dashboard analytics" className="p-3 sm:p-4"><div className="mx-auto max-w-[1600px] animate-pulse"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{Array.from({length:5},(_,index)=><div key={index} className="h-32 rounded-2xl border border-slate-800 bg-slate-900/70"/>)}</div><div className="mt-3 grid gap-3 lg:grid-cols-2"><div className="h-80 rounded-2xl border border-slate-800 bg-slate-900/60"/><div className="h-80 rounded-2xl border border-slate-800 bg-slate-900/60"/></div></div></div>}
