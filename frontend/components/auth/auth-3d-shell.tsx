@@ -1,6 +1,37 @@
-"use client";
 import Link from "next/link";
-import { CSSProperties, ReactNode, useEffect, useRef } from "react";
-import { Activity, Orbit, ShieldCheck, Sparkles } from "lucide-react";
-const fragments=[["DATA","auth-fragment-one"],["ANALYTICS","auth-fragment-two"],["AI","auth-fragment-three"],["REPORTS","auth-fragment-four"],["SECURE ACCESS","auth-fragment-five"],["SYSTEM ONLINE","auth-fragment-six"]] as const;
-export function Auth3DShell({mode,children}:{mode:"login"|"register";children:ReactNode}){const sceneRef=useRef<HTMLElement>(null);useEffect(()=>{const scene=sceneRef.current;if(!scene||matchMedia("(prefers-reduced-motion: reduce)").matches)return;let frame=0;const move=(event:PointerEvent)=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{scene.style.setProperty("--pointer-x",((event.clientX/innerWidth-.5)*2).toFixed(3));scene.style.setProperty("--pointer-y",((event.clientY/innerHeight-.5)*2).toFixed(3))})};window.addEventListener("pointermove",move,{passive:true});return()=>{cancelAnimationFrame(frame);window.removeEventListener("pointermove",move)}},[]);return <main ref={sceneRef} className={`auth-3d-scene auth-mode-${mode}`}><div className="auth-aurora auth-aurora-one"/><div className="auth-aurora auth-aurora-two"/><div className="auth-grid-floor" aria-hidden="true"/><div className="auth-particles" aria-hidden="true">{Array.from({length:24},(_,index)=><i key={index} style={{"--particle":index} as CSSProperties}/>)}</div><div className="auth-orbit auth-orbit-a" aria-hidden="true"/><div className="auth-orbit auth-orbit-b" aria-hidden="true"/><div className="auth-fragments" aria-hidden="true">{fragments.map(([label,className])=><span key={label} className={`auth-fragment ${className}`}>{label}</span>)}</div><header className="auth-brand"><Link href="/" aria-label="Sentinel AI home" className="auth-brand-link"><span className="auth-brand-mark"><Sparkles size={20}/></span><span><strong>SENTINEL AI</strong><small>INTELLIGENCE SECURITY LAYER</small></span></Link><div className="auth-system-status"><span/><Activity size={13}/> SYSTEM ONLINE</div></header><section className="auth-narrative" aria-label="Sentinel AI platform introduction"><div className="auth-kicker"><ShieldCheck size={14}/> ZERO-TRUST EXECUTIVE INTELLIGENCE</div><h1>Enter the signal.<br/><span>See the whole system.</span></h1><p>Secure access to governed agents, verified analytics, decision-ready reports, and your organization&apos;s private intelligence graph.</p><div className="auth-signal-card"><Orbit size={19}/><div><strong>Live intelligence mesh</strong><span>Tenant isolated · Auditable · Data grounded</span></div><b>100%</b></div></section><section className="auth-panel-zone"><div className="auth-panel-depth" aria-hidden="true"/><div className="auth-glass-panel">{children}</div></section><footer className="auth-footer"><span>© Sentinel AI</span><span>Encrypted session · Organization isolated</span></footer></main>}
+import type { ReactNode } from "react";
+import { ArrowUpRight, BarChart3, FileSpreadsheet, LineChart, Sparkles } from "lucide-react";
+import "./account-layout.css";
+
+export function Auth3DShell({ mode, children }: { mode: "login" | "register"; children: ReactNode }) {
+  return <main className="account-layout">
+    <header className="account-header">
+      <Link href="/" className="account-brand" aria-label="Sentinel AI home">
+        <span className="account-mark"><BarChart3 size={23}/></span>
+        <span><strong>Sentinel AI</strong><small>Business intelligence</small></span>
+      </Link>
+      <Link href="/try" className="account-demo-link">Explore public demo <ArrowUpRight size={16}/></Link>
+    </header>
+    <div className="account-content">
+      <section className="account-intro">
+        <div className="account-eyebrow"><Sparkles size={15}/> Business analytics workspace</div>
+        <h1>Turn business data into clear decisions.</h1>
+        <p>Explore trends, compare performance and build dashboards from your business datasets.</p>
+        <div className="account-illustration" aria-hidden="true">
+          <div className="account-illustration-head"><span><LineChart size={17}/> Revenue trend</span><small>Illustration</small></div>
+          <svg className="account-chart" viewBox="0 0 360 125" preserveAspectRatio="none">
+            <defs><linearGradient id="account-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#818cf8" stopOpacity=".38"/><stop offset="1" stopColor="#818cf8" stopOpacity="0"/></linearGradient></defs>
+            {[25, 55, 85, 115].map(y => <line key={y} x1="0" x2="360" y1={y} y2={y} stroke="#334155" strokeDasharray="4 5"/>)}
+            <path d="M0 103 L43 88 L79 94 L122 65 L163 72 L201 48 L242 54 L280 28 L315 37 L360 12 L360 125 L0 125 Z" fill="url(#account-fill)"/>
+            <path d="M0 103 L43 88 L79 94 L122 65 L163 72 L201 48 L242 54 L280 28 L315 37 L360 12" fill="none" stroke="#a5b4fc" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+          </svg>
+          <div className="account-illustration-foot"><FileSpreadsheet size={15}/> Dataset insights <span>Dashboard preview</span></div>
+        </div>
+      </section>
+      <section className={"account-form-panel account-" + mode} aria-label={mode === "login" ? "Login" : "Registration"}>
+        {children}
+      </section>
+    </div>
+    <footer className="account-footer"><span>© Sentinel AI</span><span>Business intelligence platform</span></footer>
+  </main>;
+}
