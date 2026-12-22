@@ -2,7 +2,7 @@ export const columns = ["Date", "Revenue", "Orders", "Cancelled", "Region", "Pro
 export type Sale = { date: string; revenue: number; orders: number; region: string; product: string; customer: string };
 export type DemoFile = { name: string; rows: Sale[]; skipped: number };
 
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], field = "", quoted = false;
   for (let i = 0; i < text.length; i++) {

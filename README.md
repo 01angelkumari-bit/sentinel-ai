@@ -2,10 +2,11 @@
 
 ## Try the public dashboard
 
-Open `/try` on the frontend, or visit its home page. Select **Load sample data** to
-combine two included sales files, or select up to ten CSV files from your computer.
-The dashboard calculates revenue, recognized orders, unique customers, and trends
-in the browser. Files are limited to 10 MB and 100,000 rows each and clear on refresh.
+Open `/try` on the frontend, or visit its home page. Drop a CSV file to create
+its dashboard automatically. You can select up to ten files and switch between
+their separate dashboards. **Load sample files** opens two included examples.
+The dashboard detects numeric, date, and text columns and lets you choose a
+metric and grouping. Files are limited to 10 MB and 100,000 rows each and clear on refresh.
 The page includes a downloadable CSV example and a link to the existing account login.
 
 From `frontend`, run `npm run dev` and open `http://localhost:3000/try`.
