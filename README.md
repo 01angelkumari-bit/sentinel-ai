@@ -1,5 +1,16 @@
 # Sentinel AI
 
+## Try the public dashboard
+
+Open `/try` on the frontend, or visit its home page. Select **Load sample data** to
+combine two included sales files, or select up to ten CSV files from your computer.
+The dashboard calculates revenue, recognized orders, unique customers, and trends
+in the browser. Files are limited to 10 MB and 100,000 rows each and clear on refresh.
+The page includes a downloadable CSV example and a link to the existing account login.
+
+From `frontend`, run `npm run dev` and open `http://localhost:3000/try`.
+Run `node --test tests/demo-sales.test.cjs` to check the demo calculations.
+
 Sentinel AI is a Windows-first, multi-tenant Business Intelligence platform. Organizations upload their own CSV or Excel data, receive tenant-isolated dashboards and PDF reports, and ask a data-aware assistant questions about verified business metrics, risks, anomalies, and recommendations.
 
 The application does not load a shared demo database. A new authenticated session starts with an empty analysis workspace, and uploaded data, generated reports, and session-specific AI conversations are cleared when that session ends. Permanent accounts, organizations, roles, audit records, invitations, and report schedules remain intact.

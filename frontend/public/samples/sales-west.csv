@@ -1,0 +1,5 @@
+Date,Revenue,Orders,Cancelled,Region,Product,Customer
+2025-01-09,10300,10,0,West,Data Connector,Pacific Supply
+2025-02-14,13400,13,1,West,Analytics Suite,Pacific Supply
+2025-03-04,17200,17,0,West,Forecast Pro,Cedar Market
+2025-03-24,11600,11,0,West,Analytics Suite,Cedar Market
